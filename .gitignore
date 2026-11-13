@@ -10,11 +10,14 @@ pip-wheel-metadata/
 *.egg-info/
 
 .pytest_cache/
+.coverage
+*.tsbuildinfo
 
 node_modules/
 frontend/node_modules/
 /.next/
 frontend/.next/
+frontend/.next-playwright/
 
 *.log
 

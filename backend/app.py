@@ -1,10 +1,12 @@
 import json
 import os
+import sqlite3
 
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from pydantic import ValidationError
 import logging
+import requests
 
 from cloud_providers.aws import aws_cost
 from cloud_providers.azure import azure_cost
@@ -14,6 +16,7 @@ from cloud_providers.catalog_pricing import load_price_provenance
 from cloud_providers.databases import calculate_database_quote, get_database_rate_catalog
 from utils.onprem_tco import calculate_onprem_tco
 from utils.database_price_sync import DATABASE_SERVICES, load_database_price_cache
+from utils.engagement import record_event, subscribe_to_updates
 from schemas import CalcPayload, DatabaseEstimatePayload
 
 app = Flask(__name__)
@@ -136,6 +139,38 @@ def calculate_database():
         return jsonify(calculate_database_quote(payload.model_dump(), load_database_price_cache()))
     except ValueError as e:
         return jsonify({"error": str(e)}), 422
+
+
+@app.route("/api/analytics", methods=["POST"])
+def analytics():
+    if request.content_length is not None and request.content_length > 1024:
+        return jsonify({"error": "Invalid analytics event"}), 400
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or set(payload) != {"event"}:
+        return jsonify({"error": "Invalid analytics event"}), 400
+    try:
+        record_event(payload["event"])
+    except (ValueError, TypeError):
+        return jsonify({"error": "Invalid analytics event"}), 400
+    except (OSError, sqlite3.Error):
+        return jsonify({"error": "Analytics unavailable"}), 503
+    return "", 204
+
+
+@app.route("/api/release-updates", methods=["POST"])
+def release_updates():
+    if request.content_length is not None and request.content_length > 1024:
+        return jsonify({"error": "Invalid signup request"}), 400
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict) or set(payload) != {"email", "consent"}:
+        return jsonify({"error": "Email and consent are required"}), 400
+    try:
+        subscribe_to_updates(payload["email"], payload["consent"])
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    except (RuntimeError, requests.RequestException):
+        return jsonify({"error": "Release updates are temporarily unavailable"}), 503
+    return jsonify({"status": "subscribed"}), 201
 
 
 @app.route("/api/contact", methods=["POST"])

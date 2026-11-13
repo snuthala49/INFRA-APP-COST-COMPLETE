@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { parseQuantity } from "../lib/quantity.mjs";
 
 type DatabaseProvider = "aws" | "azure" | "gcp";
 
@@ -13,6 +14,8 @@ interface DatabaseRate {
   currency: string;
   source: string;
   effective_date: string | null;
+  region?: string;
+  dimensions?: { matched_service_region?: string };
 }
 
 interface DatabaseCatalog {
@@ -27,7 +30,7 @@ interface DatabaseCatalog {
 interface QuoteLine {
   key: number;
   rateId: string;
-  quantity: number;
+  quantity: string;
 }
 
 interface QuoteResult {
@@ -84,6 +87,9 @@ const defaultRegions: Record<DatabaseProvider, string> = {
 const formatCurrency = (value: number, currency = "USD") =>
   new Intl.NumberFormat(undefined, { style: "currency", currency }).format(value);
 
+const formatUnitPrice = (value: number, currency = "USD") =>
+  new Intl.NumberFormat(undefined, { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 12 }).format(value);
+
 export default function DatabaseCostingPanel({ apiBase }: { apiBase: string }) {
   const [provider, setProvider] = useState<DatabaseProvider>("aws");
   const [service, setService] = useState("rds");
@@ -135,14 +141,19 @@ export default function DatabaseCostingPanel({ apiBase }: { apiBase: string }) {
   const addLine = () => {
     const firstRate = catalog?.rates[0];
     if (!firstRate) return;
-    setLines((current) => [...current, { key: Date.now() + current.length, rateId: firstRate.rate_id, quantity: 1 }]);
+    setLines((current) => [...current, { key: Date.now() + current.length, rateId: firstRate.rate_id, quantity: "" }]);
+    setResult(null);
   };
 
   const calculate = async () => {
     if (!lines.length) return;
     setLoading(true);
     setError(null);
+    setResult(null);
     try {
+      const lineItems = lines.map(({ rateId, quantity }) => {
+        return { rate_id: rateId, quantity: parseQuantity(quantity, "Each quantity") };
+      });
       const response = await fetch(`${apiBase}/api/database/calculate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -150,7 +161,7 @@ export default function DatabaseCostingPanel({ apiBase }: { apiBase: string }) {
           provider,
           service,
           region: region.trim(),
-          line_items: lines.map(({ rateId, quantity }) => ({ rate_id: rateId, quantity })),
+          line_items: lineItems,
         }),
       });
       const data = await response.json();
@@ -164,7 +175,7 @@ export default function DatabaseCostingPanel({ apiBase }: { apiBase: string }) {
   };
 
   return (
-    <section className="max-w-6xl mx-auto px-4 py-8" aria-labelledby="database-estimate-heading">
+    <section id="database" className="max-w-6xl mx-auto px-4 py-8 scroll-mt-20" aria-labelledby="database-estimate-heading">
       <div className="rounded-lg border border-slate-700 bg-slate-900/70 p-5 md:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -231,15 +242,16 @@ export default function DatabaseCostingPanel({ apiBase }: { apiBase: string }) {
                   <div key={line.key} className="grid grid-cols-1 items-end gap-3 border-t border-slate-700 pt-3 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
                     <label className="text-sm text-slate-200">
                       Price line
-                      <select value={line.rateId} onChange={(event) => setLines((current) => current.map((item) => item.key === line.key ? { ...item, rateId: event.target.value } : item))} className="mt-1 w-full rounded border border-slate-600 bg-slate-800 px-3 py-2 text-slate-100">
-                        {catalog.rates.map((rate) => <option key={rate.rate_id} value={rate.rate_id}>{rate.component} · {rate.sku} · {formatCurrency(rate.unit_price, rate.currency)}/{rate.unit || "unit"}</option>)}
+                      <select value={line.rateId} onChange={(event) => { setResult(null); setLines((current) => current.map((item) => item.key === line.key ? { ...item, rateId: event.target.value } : item)); }} className="mt-1 w-full rounded border border-slate-600 bg-slate-800 px-3 py-2 text-slate-100">
+                        {catalog.rates.map((rate) => <option key={rate.rate_id} value={rate.rate_id}>{rate.component} · {rate.sku} · {formatUnitPrice(rate.unit_price, rate.currency)}/{rate.unit || "unknown unit"}</option>)}
                       </select>
+                      {selectedRate ? <span className="mt-1 block text-xs text-slate-300">Region: {selectedRate.dimensions?.matched_service_region || selectedRate.region || region}; source: {selectedRate.source || "unknown"}; effective date: {selectedRate.effective_date || "unknown"}.</span> : null}
                     </label>
                     <label className="text-sm text-slate-200">
                       Quantity ({selectedRate?.unit || "unit"})
-                      <input type="number" min="0" step="any" value={line.quantity} aria-label={`Quantity for database line ${index + 1}`} onChange={(event) => setLines((current) => current.map((item) => item.key === line.key ? { ...item, quantity: Number(event.target.value) } : item))} className="mt-1 w-full rounded border border-slate-600 bg-slate-800 px-3 py-2 text-slate-100" />
+                      <input type="text" inputMode="decimal" value={line.quantity} aria-label={`Quantity for database line ${index + 1}`} onChange={(event) => { setResult(null); setLines((current) => current.map((item) => item.key === line.key ? { ...item, quantity: event.target.value } : item)); }} className="mt-1 w-full rounded border border-slate-600 bg-slate-800 px-3 py-2 text-slate-100" />
                     </label>
-                    <button type="button" aria-label={`Remove database line ${index + 1}`} onClick={() => setLines((current) => current.filter((item) => item.key !== line.key))} className="rounded border border-slate-600 px-3 py-2 text-sm text-slate-200">Remove</button>
+                    <button type="button" aria-label={`Remove database line ${index + 1}`} onClick={() => { setResult(null); setLines((current) => current.filter((item) => item.key !== line.key)); }} className="rounded border border-slate-600 px-3 py-2 text-sm text-slate-200">Remove</button>
                   </div>
                 );
               })}
@@ -256,7 +268,7 @@ export default function DatabaseCostingPanel({ apiBase }: { apiBase: string }) {
               <span className="text-xl font-bold text-emerald-300">{formatCurrency(result.total, result.currency)}/month</span>
             </div>
             <ul className="mt-3 divide-y divide-slate-700 text-sm">
-              {result.line_items.map((line) => <li key={line.rate_id} className="flex flex-wrap justify-between gap-2 py-2 text-slate-200"><span>{line.component} · {line.sku} · {line.quantity} {line.unit}{line.price_region_scope ? ` · price scope ${line.price_region_scope}` : ""}</span><span>{formatCurrency(line.subtotal, result.currency)}</span></li>)}
+              {result.line_items.map((line, index) => <li key={`${line.rate_id}-${index}`} className="flex flex-wrap justify-between gap-2 py-2 text-slate-200"><span>{line.component} · {line.sku} · {line.quantity} {line.unit || "unknown unit"} · {formatUnitPrice(line.unit_price, result.currency)}/{line.unit || "unknown unit"}<br /><span className="text-xs text-slate-400">Region: {line.price_region_scope || result.region || "unknown"}; source: {line.source || "unknown"}; effective date: {line.effective_date || "unknown"}.</span></span><span>{formatCurrency(line.subtotal, result.currency)}</span></li>)}
             </ul>
             <p className="mt-2 text-xs text-slate-400">Rates from provider price catalogs; effective date is shown per line. Estimate includes only the selected lines.</p>
           </div>

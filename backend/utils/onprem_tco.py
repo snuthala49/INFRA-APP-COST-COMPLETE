@@ -115,7 +115,7 @@ def calculate_onprem_tco(
             "description": "Modeled from requested workload inputs",
         },
         "assumptions": (
-            "Per Garnter (Gartner-aligned) Executive TCO: 5yr amortization, 1.4x redundancy, $0.12/kWh, "
+            "InfracostIQ on-prem assumptions (Gartner-aligned methodology): 5yr amortization, 1.4x redundancy, $0.12/kWh, "
             "PUE 1.56, CapEx: $500/vCPU (hw+OS+support), $25/GB RAM, $0.15/GB storage, "
             "facilities 15%, ops 35% annually, maintenance 12% annually, software licensing $100/vCPU/year, "
             "network egress and cross-region transfer $0.02/GB-month, backup $0.03/GB-month. CPU/RAM are per instance; storage, network, and backup are scenario totals."

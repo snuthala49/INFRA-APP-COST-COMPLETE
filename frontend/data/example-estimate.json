@@ -1,0 +1,11 @@
+{
+  "source": "Illustrative example, not a provider quote",
+  "region": "Not applicable",
+  "effective_date": null,
+  "unit": "USD/month",
+  "estimates": [
+    { "provider": "AWS", "amount": 120 },
+    { "provider": "Azure", "amount": 118 },
+    { "provider": "GCP", "amount": 110 }
+  ]
+}

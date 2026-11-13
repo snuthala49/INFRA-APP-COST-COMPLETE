@@ -6,6 +6,7 @@
     "dev": "next dev -p 3000",
     "build": "next build",
     "start": "next start",
+    "test:unit": "node --test tests/*.test.mjs",
     "test:e2e": "playwright test",
     "indexnow:submit": "node scripts/submit-indexnow.mjs"
   },

@@ -1,18 +1,17 @@
 import { test, expect } from '@playwright/test';
 import fs from 'fs';
-import path from 'path';
 
-test('take overview screenshot after calculate', async ({ page }) => {
+test('take overview screenshot after calculate', async ({ page }, testInfo) => {
   await page.goto('/');
+  await page.getByLabel('Required vCPU per instance').fill('2');
+  await page.getByLabel('Required RAM per instance (GB)').fill('8');
+  await page.getByLabel('Storage scenario total (GB)').fill('100');
   await page.getByTestId('calculate-btn').click();
   // wait for any card to render
   await page.locator('[data-testid^="card-"]').first().waitFor({ state: 'visible', timeout: 10000 });
 
-  // ensure screenshots directory
-  const dir = path.resolve(__dirname, '..', 'screenshots');
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-
   const main = page.locator('body');
-  await main.screenshot({ path: path.join(dir, 'overview.png'), animations: 'disabled' });
-  expect(fs.existsSync(path.join(dir, 'overview.png'))).toBeTruthy();
+  const screenshotPath = testInfo.outputPath('overview.png');
+  await main.screenshot({ path: screenshotPath, animations: 'disabled' });
+  expect(fs.existsSync(screenshotPath)).toBeTruthy();
 });

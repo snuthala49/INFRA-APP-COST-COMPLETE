@@ -8,7 +8,9 @@ import Navbar from "../components/Navbar";
 import Hero from "../components/Hero";
 import AboutSection from "../components/AboutSection";
 import ContactSection from "../components/ContactSection";
+import ReleaseUpdates from "../components/ReleaseUpdates";
 import Footer from "../components/Footer";
+import { parseQuantity } from "../lib/quantity.mjs";
 
 interface CostResult {
   provider: string;
@@ -40,21 +42,33 @@ interface CostResult {
 
 type ProviderKey = "aws" | "azure" | "gcp";
 
-type TabKey = "product" | "about" | "contact";
+type TabKey = "product" | "network" | "database" | "about" | "contact";
+
+function sendAnalytics(apiBase: string, event: "page_view" | "estimate_created") {
+  if (typeof navigator === "undefined" || navigator.doNotTrack === "1" || (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl) return;
+  void fetch(`${apiBase}/api/analytics`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ event }),
+    credentials: "omit",
+    referrerPolicy: "no-referrer",
+    keepalive: true,
+  }).catch(() => undefined);
+}
 
 export default function Home() {
-  const [cpu, setCpu] = useState(2);
-  const [ram, setRam] = useState(8);
-  const [storage, setStorage] = useState(100);
-  const [networkIngress, setNetworkIngress] = useState(0);
-  const [networkEgress, setNetworkEgress] = useState(3240);
-  const [networkCrossRegion, setNetworkCrossRegion] = useState(0);
+  const [cpu, setCpu] = useState("");
+  const [ram, setRam] = useState("");
+  const [storage, setStorage] = useState("");
+  const [networkIngress, setNetworkIngress] = useState("");
+  const [networkEgress, setNetworkEgress] = useState("");
+  const [networkCrossRegion, setNetworkCrossRegion] = useState("");
   const [networkSourceRegion, setNetworkSourceRegion] = useState("");
   const [networkDestinationRegion, setNetworkDestinationRegion] = useState("");
-  const [backup, setBackup] = useState(50);
+  const [backup, setBackup] = useState("");
   const [selectedSkus, setSelectedSkus] = useState<Record<ProviderKey, string | null>>({ aws: null, azure: null, gcp: null });
   const [pricingModel, setPricingModel] = useState<"on_demand" | "reserved_1yr" | "reserved_3yr" | "spot">("on_demand");
-  const [instanceCount, setInstanceCount] = useState(1);
+  const [instanceCount, setInstanceCount] = useState("");
   const [storageTypes, setStorageTypes] = useState<Record<ProviderKey, string>>({
     aws: "gp3",
     azure: "standard_ssd",
@@ -67,10 +81,21 @@ export default function Home() {
   const [period, setPeriod] = useState<'monthly'|'annual'>('monthly');
   const [activeTab, setActiveTab] = useState<TabKey>("product");
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
+  const inputsVersionRef = React.useRef(0);
   const periodMultiplier = period === 'monthly' ? 1 : 12;
+
+  React.useEffect(() => {
+    inputsVersionRef.current += 1;
+    setResults([]);
+    setErrorMessage(null);
+  }, [cpu, ram, storage, networkIngress, networkEgress, networkCrossRegion, networkSourceRegion, networkDestinationRegion, backup, instanceCount, selectedSkus, pricingModel, storageTypes]);
 
   const scrollToSection = (tab: TabKey) => {
     setActiveTab(tab);
+    if (tab === "network") {
+      const advancedOptions = document.getElementById("advanced-options") as HTMLDetailsElement | null;
+      if (advancedOptions) advancedOptions.open = true;
+    }
     const target = document.getElementById(tab);
     if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -88,7 +113,12 @@ export default function Home() {
     }
   };
 
-  const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000";
+  const API_BASE = process.env.NODE_ENV === "production"
+    ? ""
+    : (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000");
+  React.useEffect(() => {
+    sendAnalytics(API_BASE, "page_view");
+  }, [API_BASE]);
   const pricingModelLabels: Record<string, string> = {
     on_demand: "On-Demand",
     reserved_1yr: "1-Yr Reserved",
@@ -104,34 +134,53 @@ export default function Home() {
   };
 
   const handleCalculate = async () => {
-    setLoading(true);
+    const calculationVersion = inputsVersionRef.current;
     setErrorMessage(null);
     try {
+      const cpuValue = parseQuantity(cpu, "vCPU");
+      const ramValue = parseQuantity(ram, "RAM");
+      const storageValue = parseQuantity(storage, "Storage");
+      const countValue = instanceCount.trim() ? parseQuantity(instanceCount, "Instance count") : 1;
+      if (!Number.isInteger(cpuValue)) throw new Error("vCPU must be a whole number");
+      if (!Number.isInteger(countValue) || countValue < 1 || countValue > 500) {
+        throw new Error("Instance count must be a whole number from 1 to 500");
+      }
+      const ingressValue = parseQuantity(networkIngress, "Ingress", true);
+      const egressValue = parseQuantity(networkEgress, "Egress", true);
+      const crossRegionValue = parseQuantity(networkCrossRegion, "Cross-region transfer", true);
+      const backupValue = parseQuantity(backup, "Backup", true);
+      setLoading(true);
       const res = await fetch(`${API_BASE}/api/calculate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          cpu,
-          ram,
-          storage,
-          network_ingress_gb_month: networkIngress,
-          network_egress_gb_month: networkEgress,
-          network_cross_region_gb_month: networkCrossRegion,
+          cpu: cpuValue,
+          ram: ramValue,
+          storage: storageValue,
+          network_ingress_gb_month: ingressValue,
+          network_egress_gb_month: egressValue,
+          network_cross_region_gb_month: crossRegionValue,
           network_source_region: networkSourceRegion,
           network_destination_region: networkDestinationRegion,
-          backup,
+          backup: backupValue,
           aws_sku: selectedSkus.aws,
           azure_sku: selectedSkus.azure,
           gcp_sku: selectedSkus.gcp,
           pricing_model: pricingModel,
-          instance_count: instanceCount,
+          instance_count: countValue,
           aws_storage_type: storageTypes.aws,
           azure_storage_type: storageTypes.azure,
           gcp_storage_type: storageTypes.gcp,
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.details || data.error || "Calculation failed");
+      if (calculationVersion !== inputsVersionRef.current) return;
+      if (!res.ok) {
+        const details = Array.isArray(data.details)
+          ? data.details.map((detail: { msg?: string }) => detail.msg).filter(Boolean).join("; ")
+          : data.details;
+        throw new Error(details || data.error || "Calculation failed");
+      }
       const arr = [data.aws, data.azure, data.gcp, data.onprem, data.kubernetes];
       const normalized = arr.map((r: any) => ({
         ...r,
@@ -139,9 +188,12 @@ export default function Home() {
         currency: r.currency || "USD",
       })).sort((a: any, b: any) => providerIndex(a.provider) - providerIndex(b.provider));
       setResults(normalized);
+      sendAnalytics(API_BASE, "estimate_created");
     } catch (err) {
       console.error(err);
-      setErrorMessage(err instanceof Error ? err.message : "Unable to calculate costs");
+      if (calculationVersion === inputsVersionRef.current) {
+        setErrorMessage(err instanceof Error ? err.message : "Unable to calculate costs");
+      }
     } finally {
       setLoading(false);
     }
@@ -269,7 +321,7 @@ export default function Home() {
                                 ? "baseline"
                                 : (r.pricing_model || pricingModel)
                             }
-                            instance_count={r.instance_count || instanceCount}
+                            instance_count={r.instance_count || Number(instanceCount) || 1}
                           />
                         </div>
                       ))}
@@ -290,6 +342,7 @@ export default function Home() {
       <DatabaseCostingPanel apiBase={API_BASE} />
       <AboutSection />
       <ContactSection />
+      <ReleaseUpdates apiBase={API_BASE} />
       <Footer />
     </div>
   );

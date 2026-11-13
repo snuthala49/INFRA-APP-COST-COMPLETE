@@ -11,7 +11,9 @@ const DarkModeToggle: React.FC = () => {
 
   return (
     <button
-      className="px-3 py-1 border rounded mb-6 text-sm bg-white/10 hover:bg-white/20 transition"
+      type="button"
+      className="px-3 py-1.5 border border-slate-600 rounded text-sm text-slate-100 bg-white/10 hover:bg-white/20 transition whitespace-nowrap"
+      aria-pressed={dark}
       onClick={() => setDark(!dark)}
     >
       {dark ? "Light Mode" : "Dark Mode"}

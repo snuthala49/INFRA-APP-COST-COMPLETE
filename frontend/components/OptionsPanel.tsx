@@ -26,29 +26,29 @@ interface CatalogPayload {
 
 interface Props {
   apiBase: string;
-  cpu: number;
-  ram: number;
-  storage: number;
-  networkIngress: number;
-  networkEgress: number;
-  networkCrossRegion: number;
+  cpu: string;
+  ram: string;
+  storage: string;
+  networkIngress: string;
+  networkEgress: string;
+  networkCrossRegion: string;
   networkSourceRegion: string;
   networkDestinationRegion: string;
-  backup: number;
-  instanceCount: number;
+  backup: string;
+  instanceCount: string;
   pricingModel: "on_demand" | "reserved_1yr" | "reserved_3yr" | "spot";
   selectedSkus: Record<ProviderKey, string | null>;
   storageTypes: Record<ProviderKey, string>;
-  setCpu: (n: number) => void;
-  setRam: (n: number) => void;
-  setStorage: (n: number) => void;
-  setNetworkIngress: (n: number) => void;
-  setNetworkEgress: (n: number) => void;
-  setNetworkCrossRegion: (n: number) => void;
+  setCpu: (n: string) => void;
+  setRam: (n: string) => void;
+  setStorage: (n: string) => void;
+  setNetworkIngress: (n: string) => void;
+  setNetworkEgress: (n: string) => void;
+  setNetworkCrossRegion: (n: string) => void;
   setNetworkSourceRegion: (region: string) => void;
   setNetworkDestinationRegion: (region: string) => void;
-  setBackup: (n: number) => void;
-  setInstanceCount: (n: number) => void;
+  setBackup: (n: string) => void;
+  setInstanceCount: (n: string) => void;
   setPricingModel: (p: "on_demand" | "reserved_1yr" | "reserved_3yr" | "spot") => void;
   setSelectedSkus: (value: Record<ProviderKey, string | null>) => void;
   setStorageTypes: (value: Record<ProviderKey, string>) => void;
@@ -59,48 +59,13 @@ interface Props {
 }
 
 const fallbackCatalog: CatalogPayload = {
-  aws: [
-    {
-      sku: "m6i.xlarge",
-      family: "m6i",
-      category: "general",
-      vcpu: 4,
-      ram_gb: 16,
-      description: "General purpose",
-      price_per_hour: { on_demand: 0.192, reserved_1yr: 0.119, reserved_3yr: 0.083, spot: 0.058 },
-    },
-  ],
-  azure: [
-    {
-      sku: "Standard_D4s_v3",
-      family: "D-series",
-      category: "general",
-      vcpu: 4,
-      ram_gb: 16,
-      description: "General purpose",
-      price_per_hour: { on_demand: 0.2, reserved_1yr: 0.124, reserved_3yr: 0.086, spot: 0.06 },
-    },
-  ],
-  gcp: [
-    {
-      sku: "n2-standard-4",
-      family: "n2-standard",
-      category: "general",
-      vcpu: 4,
-      ram_gb: 16,
-      description: "General purpose",
-      price_per_hour: { on_demand: 0.2, reserved_1yr: 0.124, reserved_3yr: 0.086, spot: 0.06 },
-    },
-  ],
+  aws: [],
+  azure: [],
+  gcp: [],
   storage_rates: {
-    aws: { gp3: 0.08, io2: 0.125, st1: 0.025, sc1: 0.015 },
-    azure: { premium_ssd: 0.135, standard_ssd: 0.1, standard_hdd: 0.04, ultra_disk: 0.29 },
-    gcp: { balanced_pd: 0.1, ssd_pd: 0.17, extreme_pd: 0.27, standard_pd: 0.04 },
-  },
-  price_provenance: {
-    aws: { source: "Static fallback catalog", region: null, region_status: "not specified", last_updated: null },
-    azure: { source: "Static fallback catalog", region: null, region_status: "not specified", last_updated: null },
-    gcp: { source: "Static fallback catalog", region: null, region_status: "not specified", last_updated: null },
+    aws: {},
+    azure: {},
+    gcp: {},
   },
 };
 
@@ -147,6 +112,7 @@ const OptionsPanel: React.FC<Props> = ({
   const [activeProvider, setActiveProvider] = useState<ProviderKey>("aws");
   const [catalogPayload, setCatalogPayload] = useState<CatalogPayload>(fallbackCatalog);
   const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -158,10 +124,12 @@ const OptionsPanel: React.FC<Props> = ({
         const data = (await res.json()) as CatalogPayload;
         if (mounted) {
           setCatalogPayload(data);
+          setCatalogError(false);
         }
       } catch {
         if (mounted) {
           setCatalogPayload(fallbackCatalog);
+          setCatalogError(true);
         }
       } finally {
         if (mounted) setCatalogLoading(false);
@@ -181,6 +149,15 @@ const OptionsPanel: React.FC<Props> = ({
     <div className="calculator-panel card">
       <h3 className="text-lg font-semibold mb-3 text-slate-800">Configure instance</h3>
 
+      <div className="space-y-3">
+        <InputField label="Required vCPU per instance" value={cpu} onChange={setCpu} placeholder="e.g. 2, 4, or 8" />
+        <InputField label="Required RAM per instance (GB)" value={ram} onChange={setRam} placeholder="e.g. 4, 8, or 16" />
+        <InputField label="Storage scenario total (GB)" value={storage} onChange={setStorage} placeholder="e.g. 100, 200, or 500" />
+      </div>
+
+      <details id="advanced-options" className="mt-4">
+        <summary className="cursor-pointer text-sm font-semibold text-slate-800">Advanced options</summary>
+      <p className="mt-2 text-xs text-slate-700">Blank optional usage is calculated as zero; blank instance count uses one instance.</p>
       <div className="mb-4 border-b border-slate-700">
         <div className="flex gap-3">
           {(["aws", "azure", "gcp"] as const).map((provider) => (
@@ -203,10 +180,11 @@ const OptionsPanel: React.FC<Props> = ({
       {catalogLoading ? (
         <div className="text-sm text-slate-300 mb-3">Loading catalog...</div>
       ) : null}
+      {catalogError ? (
+        <div role="status" className="mb-3 text-sm text-red-700">Instance catalog unavailable. Reload the page to retry.</div>
+      ) : null}
 
       <div className="space-y-3">
-        <InputField label="Required vCPU per instance" value={cpu} onChange={setCpu} />
-        <InputField label="Required RAM per instance (GB)" value={ram} onChange={setRam} />
         <InstanceSelector
           provider={activeProvider}
           catalog={activeCatalog}
@@ -222,9 +200,10 @@ const OptionsPanel: React.FC<Props> = ({
           storageRates={catalogPayload.storage_rates[activeProvider] || {}}
         />
 
-        <InputField label="Storage scenario total (GB)" value={storage} onChange={setStorage} />
+        <div id="network" className="space-y-3 scroll-mt-20">
+        <h4 className="text-sm font-semibold text-slate-800">Network</h4>
         <InputField label="Monthly ingress (GB)" value={networkIngress} onChange={setNetworkIngress} />
-        <InputField label="Monthly egress (GB)" value={networkEgress} onChange={setNetworkEgress} />
+        <InputField label="Egress (GB/month)" value={networkEgress} onChange={setNetworkEgress} />
         <InputField label="Monthly cross-region transfer (GB)" value={networkCrossRegion} onChange={setNetworkCrossRegion} />
         <div>
           <label htmlFor="network-source-region" className="mb-1 block text-sm font-semibold text-slate-800">Source region</label>
@@ -234,12 +213,13 @@ const OptionsPanel: React.FC<Props> = ({
           <label htmlFor="network-destination-region" className="mb-1 block text-sm font-semibold text-slate-800">Destination region</label>
           <input id="network-destination-region" type="text" value={networkDestinationRegion} onChange={(event) => setNetworkDestinationRegion(event.target.value)} placeholder="e.g. us-west-2" className="input-polished w-full" />
         </div>
+        </div>
         <InputField label="Backup scenario total (GB)" value={backup} onChange={setBackup} />
-        <InputField label="Instance Count" value={instanceCount} onChange={(value) => setInstanceCount(Math.max(1, Math.min(500, value)))} />
+        <InputField label="Instance Count" value={instanceCount} onChange={setInstanceCount} />
       </div>
 
       <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-950" role="note" data-testid="price-provenance-note">
-        {activeProvenance?.source || "Static catalog estimate"}. Region: {activeProvenance?.region || "not specified"}; last updated: {activeProvenance?.last_updated || "unknown"}.
+        {activeProvenance?.source || "Price source unavailable"}. Region: {activeProvenance?.region || "not specified"}; effective date: unknown; last updated: {activeProvenance?.last_updated || "unknown"}.
       </div>
 
       <div className="mt-4">
@@ -286,10 +266,11 @@ const OptionsPanel: React.FC<Props> = ({
                 : "bg-slate-800 text-slate-300 hover:bg-slate-700"
             }`}
           >
-            Annual
+            Annual total (x12)
           </button>
         </div>
       </div>
+      </details>
 
       <button data-testid="calculate-btn" onClick={onCalculate} disabled={loading} className="mt-6 w-full btn-primary py-3 text-lg">
         {loading ? "Calculating..." : "Show prices"}

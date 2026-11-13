@@ -133,7 +133,7 @@ const ProviderCard: React.FC<Props> = ({ provider, total, currency, pricing_mode
 
   try {
     return (
-      <div data-testid={`card-${p}`} className={`plan-tile ${cheapest ? 'cheapest pulse' : ''} card-accent-left text-slate-800`} style={{boxShadow: '0 6px 28px rgba(2,6,23,0.06)'}}>
+      <div data-testid={`card-${p}`} className={`plan-tile ${cheapest ? 'cheapest pulse' : ''} text-slate-800`} style={{boxShadow: '0 6px 28px rgba(2,6,23,0.06)'}}>
         <div className="plan-header">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-md bg-white/10 flex items-center justify-center">
@@ -171,18 +171,23 @@ const ProviderCard: React.FC<Props> = ({ provider, total, currency, pricing_mode
         <div className="mt-3 flex items-end justify-between">
           <div>
             <div className="price-large">{currency ? new Intl.NumberFormat(undefined, {style:'currency', currency}).format(Number(total)) : String(total)}</div>
+            <div className="text-sm text-gray-500 mt-1">Estimated {period} cost</div>
             {instance_count > 1 && selected_instance?.price_per_month ? (
               <div className="text-sm text-gray-500 mt-1">
-                {fmt(Number(selected_instance.price_per_month))}/instance × {instance_count} = {fmt(Number(total))}/month
+                Compute: {fmt(Number(selected_instance.price_per_month))}/instance/month × {instance_count}
               </div>
-            ) : (
-              <div className="text-sm text-gray-500 mt-1">Estimated {period} cost</div>
-            )}
+            ) : null}
           </div>
           <div className="w-20 h-20 rounded-md overflow-hidden relative flex items-center justify-center">
             <img src={`/assets/${p}.svg`} alt={`${provider} logo`} className="provider-img object-contain" />
           </div>
         </div>
+
+        {price_provenance ? (
+          <div className="mt-2 text-xs text-slate-600">
+            Source: {price_provenance.source}. Region: {price_provenance.region || price_provenance.region_status}; price effective date: unknown; last updated: {price_provenance.last_updated || 'unknown'}.
+          </div>
+        ) : null}
 
         <div className="mt-4 flex gap-2 flex-wrap">
           {metricChips.map(({ label, value }) => {

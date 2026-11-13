@@ -1,15 +1,16 @@
 "use client";
 
 import React from "react";
+import DarkModeToggle from "./DarkModeToggle";
 
-type TabKey = "product" | "about" | "contact";
+type TabKey = "product" | "network" | "database" | "about" | "contact";
 
 interface Props {
   activeTab: TabKey;
   onTabClick: (tab: TabKey) => void;
 }
 
-const tabs: TabKey[] = ["product", "about", "contact"];
+const tabs: TabKey[] = ["product", "network", "database", "about", "contact"];
 
 export default function Navbar({ activeTab, onTabClick }: Props) {
   return (
@@ -45,6 +46,7 @@ export default function Navbar({ activeTab, onTabClick }: Props) {
               </button>
             );
           })}
+          <DarkModeToggle />
         </nav>
       </div>
     </header>

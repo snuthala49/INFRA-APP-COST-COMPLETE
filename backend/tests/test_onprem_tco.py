@@ -29,7 +29,7 @@ def test_onprem_cost_structure_and_total_consistency():
     assert "opex_monthly" in result
     assert round(result["capex_monthly"] + result["opex_monthly"], 2) == result["total"]
     assert round(sum(result["breakdown"].values()), 2) == result["total"]
-    assert "Per Garnter" in result["assumptions"]
+    assert "InfracostIQ on-prem assumptions (Gartner-aligned methodology)" in result["assumptions"]
     assert "1.4x redundancy" in result["assumptions"]
     assert "$0.12/kWh" in result["assumptions"]
     assert "ops 35% annually" in result["assumptions"]

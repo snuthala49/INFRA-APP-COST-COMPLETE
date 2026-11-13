@@ -17,7 +17,10 @@ export default function ContactSection() {
     setSubmitting(true);
 
     try {
-      const res = await fetch("https://infracostiq.com/api/contact", {
+      const contactApiBase = process.env.NODE_ENV === "production"
+        ? ""
+        : (process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:5000");
+      const res = await fetch(`${contactApiBase}/api/contact`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

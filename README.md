@@ -80,6 +80,14 @@ Database estimates include only selected rate lines; they do not infer workload 
 
 ## Frontend - Development & Local Testing 🖥️
 
+### v3.1 Analytics And Release Updates
+
+- The basic calculator requests CPU, RAM, and storage; optional workload controls are under **Advanced options**. Blank optional traffic/backup is zero and blank instance count is one. The UI accepts egress in GB/month; it does not offer a Mbps option.
+- Analytics accepts only the fixed `page_view` and `estimate_created` events and stores daily aggregate counts in SQLite (`backend/cache/analytics.sqlite3`, or `ANALYTICS_DB_PATH`). It stores no user ID, cookie, URL, referrer, email, or IP in that database, and the browser respects Do Not Track / Global Privacy Control. It measures events, not unique visitors.
+- HTTP servers and reverse proxies can still record IP addresses in access logs. Before deploying analytics, configure a privacy-reviewed log policy for the analytics route and its proxies, retention, access controls, and abuse protection. SQLite is local to the configured path; multi-host deployment requires an appropriate shared aggregation strategy.
+- Release-update signup is separate from analytics and requires explicit checkbox consent. Configure `RESEND_CONTACTS_API_KEY` with the minimum Resend Contacts permissions and `RESEND_SEGMENT_ID` on the backend; do not put either in frontend code or Git. Missing configuration produces a clear unavailable error. Validate the Resend segment, unsubscribe behavior in broadcasts, consent/retention policy, and rate-limiting before public deployment. The existing `RESEND_API_KEY` for contact emails is separate.
+- Local unit tests: run `npm run test:unit` in `frontend/`; backend and Playwright instructions follow below. CI runs both backend coverage and browser smoke tests on pushes and pull requests.
+
 1. Configure the API URL (optional - defaults to http://127.0.0.1:5000):
 
 ```bash

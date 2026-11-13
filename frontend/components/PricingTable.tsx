@@ -65,7 +65,7 @@ const PricingTable: React.FC<Props> = ({ results, multiplier = 1, period = 'mont
     if (row === 'Storage' && breakdown.storage === undefined && ['onprem', 'kubernetes'].includes(p)) {
       return 'Included in infrastructure baseline';
     }
-    if (key && breakdown[key] !== undefined) return formatCurrency(breakdown[key], r.currency || 'USD');
+    if (key && breakdown[key] !== undefined) return formatCurrency(breakdown[key] * multiplier, r.currency || 'USD');
     if (key && ['Network ingress', 'Cross-region transfer', 'Power', 'Facilities', 'Operations', 'Maintenance', 'Software licensing', 'K8s overhead'].includes(row)) {
       return formatCurrency(0, r.currency || 'USD');
     }
